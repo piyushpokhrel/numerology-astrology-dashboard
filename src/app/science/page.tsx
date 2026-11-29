@@ -3,24 +3,63 @@
 import { useMemo } from "react";
 import { useProfile } from "@/components/ProfileProvider";
 import { ChartWorkbench } from "@/components/ChartWorkbench";
-import { Badge, Card, NoProfile, PageHeader } from "@/components/ui";
+import { PersonalCorrespondencesSection } from "@/components/PersonalCorrespondences";
+import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import {
   formatLightTime,
   planetChanges,
   SCIENCE_HONESTY_PANEL,
 } from "@/lib/science";
-import { allCorrespondences, CORRESPONDENCE_SOURCE } from "@/lib/metaphysics";
+import {
+  allCorrespondences,
+  CORRESPONDENCE_SOURCE,
+  type Correspondence,
+} from "@/lib/metaphysics";
 import { coreProfile, personalYear } from "@/lib/numerology";
 import { chineseProfile, yearOutlook, zodiacYearForDate } from "@/lib/chinese";
 import { dashaAt, vedicChart } from "@/lib/vedic";
 import type { ChartInput } from "@/lib/western";
-import { formatLongDate } from "@/lib/profile";
+import { formatLongDate, type Profile } from "@/lib/profile";
 
 export default function SciencePage() {
   const { profile, loaded, today } = useProfile();
 
   if (!loaded) return <p className="text-sm text-mist">Loading…</p>;
-  if (!profile) return <NoProfile what="The science layer" />;
+
+  if (!profile) {
+    // No profile yet: the GENERAL tables are the same for everyone, so
+    // they are shown as-is — and the personal section below them is an
+    // honest prompt, never a sample person dressed up as the visitor.
+    return (
+      <div>
+        <PageHeader
+          title="Science — measured positions, distances, motion"
+          blurb="What astronomy actually measures — and, separately and clearly labelled, what tradition makes of it. The general correspondence table below is the same for everyone; create a profile and it is applied to your own chart."
+          action={<Badge tone="gold">SCIENCE · measured</Badge>}
+        />
+        <div className="grid gap-4">
+          <MetaphysicsTableCard correspondences={allCorrespondences()} />
+          <Card
+            title="Your correspondences — the general table, applied to your chart"
+            subtitle="PERSONAL · computed from your saved profile — guest profiles work, no account needed"
+          >
+            <div className="py-4 text-center">
+              <div className="mb-3 text-4xl text-gold">✦</div>
+              <p className="mx-auto max-w-md text-sm leading-relaxed text-mist">
+                Create your profile to see this applied to your chart — your key planets
+                (your Sun, Moon, chart ruler, nakshatra lord and current dasha lords) with
+                their numbers, metals, weekdays and Cousto tones, your numbers linked to
+                planets, and the places where your chart and your numbers converge.
+              </p>
+              <div className="mt-5">
+                <ButtonLink href="/profile">Create your profile</ButtonLink>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -31,10 +70,46 @@ export default function SciencePage() {
       />
       <ChartWorkbench>
         {(input) => (
-          <ScienceResults key={input.utc.toISOString()} input={input} today={today} dob={profile.dob} />
+          <ScienceResults key={input.utc.toISOString()} input={input} today={today} profile={profile} />
         )}
       </ChartWorkbench>
     </div>
+  );
+}
+
+/** The GENERAL metaphysics table — identical for every visitor. */
+function MetaphysicsTableCard({ correspondences }: { correspondences: Correspondence[] }) {
+  return (
+    <Card
+      title="Metaphysics — traditional correspondences"
+      subtitle="Labelled METAPHYSICS/TRADITIONAL — correspondences from classical and modern tables, never physics"
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead>
+            <tr className="text-xs uppercase tracking-wider text-fog">
+              <th className="py-2 pr-3 font-medium">Planet</th>
+              <th className="py-2 pr-3 font-medium">Number</th>
+              <th className="py-2 pr-3 font-medium">Metal</th>
+              <th className="py-2 pr-3 font-medium">Weekday</th>
+              <th className="py-2 font-medium">Cosmic Octave tone (Cousto, MODERN)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {correspondences.map((c) => (
+              <tr key={c.planet} className="border-t border-line">
+                <td className="py-2 pr-3 font-medium text-moon">{c.planet}</td>
+                <td className="py-2 pr-3 text-mist">{c.number ?? "— (no classical number)"}</td>
+                <td className="py-2 pr-3 text-mist">{c.metal ?? "— (outer planet; the classical table predates its discovery)"}</td>
+                <td className="py-2 pr-3 text-mist">{c.weekday ?? "—"}</td>
+                <td className="py-2 text-mist">{c.toneHz} Hz ≈ {c.toneNote}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-[11px] leading-relaxed text-fog">{CORRESPONDENCE_SOURCE}</p>
+    </Card>
   );
 }
 
@@ -42,7 +117,8 @@ function fmtKm(km: number): string {
   return `${Math.round(km).toLocaleString("en-US")} km`;
 }
 
-function ScienceResults({ input, today, dob }: { input: ChartInput; today: string; dob: string }) {
+function ScienceResults({ input, today, profile }: { input: ChartInput; today: string; profile: Profile }) {
+  const dob = profile.dob;
   const now = useMemo(() => new Date(), []);
   const changes = useMemo(() => planetChanges(input.utc, now), [input, now]);
   const correspondences = useMemo(() => allCorrespondences(), []);
@@ -108,36 +184,11 @@ function ScienceResults({ input, today, dob }: { input: ChartInput; today: strin
         </p>
       </Card>
 
-      <Card
-        title="Metaphysics — traditional correspondences"
-        subtitle="Labelled METAPHYSICS/TRADITIONAL — correspondences from classical and modern tables, never physics"
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead>
-              <tr className="text-xs uppercase tracking-wider text-fog">
-                <th className="py-2 pr-3 font-medium">Planet</th>
-                <th className="py-2 pr-3 font-medium">Number</th>
-                <th className="py-2 pr-3 font-medium">Metal</th>
-                <th className="py-2 pr-3 font-medium">Weekday</th>
-                <th className="py-2 font-medium">Cosmic Octave tone (Cousto, MODERN)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {correspondences.map((c) => (
-                <tr key={c.planet} className="border-t border-line">
-                  <td className="py-2 pr-3 font-medium text-moon">{c.planet}</td>
-                  <td className="py-2 pr-3 text-mist">{c.number ?? "— (no classical number)"}</td>
-                  <td className="py-2 pr-3 text-mist">{c.metal ?? "— (outer planet; the classical table predates its discovery)"}</td>
-                  <td className="py-2 pr-3 text-mist">{c.weekday ?? "—"}</td>
-                  <td className="py-2 text-mist">{c.toneHz} Hz ≈ {c.toneNote}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-3 text-[11px] leading-relaxed text-fog">{CORRESPONDENCE_SOURCE}</p>
-      </Card>
+      <MetaphysicsTableCard correspondences={correspondences} />
+
+      {today && (
+        <PersonalCorrespondencesSection profile={profile} today={today} input={input} />
+      )}
 
       {tradition && (
         <Card
