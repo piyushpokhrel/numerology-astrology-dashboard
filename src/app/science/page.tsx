@@ -39,6 +39,7 @@ export default function SciencePage() {
         />
         <div className="grid gap-4">
           <MetaphysicsTableCard correspondences={allCorrespondences()} />
+          <AccuracyMethodCard />
           <Card
             title="Your correspondences — the general table, applied to your chart"
             subtitle="PERSONAL · computed from your saved profile — guest profiles work, no account needed"
@@ -74,6 +75,52 @@ export default function SciencePage() {
         )}
       </ChartWorkbench>
     </div>
+  );
+}
+
+/**
+ * How accuracy is checked here (milestone 15) — the published method.
+ * Every line is a verifiable fact about the code and its test suite;
+ * no comparative or superlative claims. The test count is the real
+ * suite total (132 at milestone 15) — update it when the suite grows.
+ */
+function AccuracyMethodCard() {
+  return (
+    <Card
+      title="How accuracy is checked here"
+      subtitle="The method, published — every statement below can be checked"
+    >
+      <div className="space-y-2 text-sm leading-relaxed text-mist">
+        <p>
+          <span className="text-moon">Positions:</span> planetary positions are computed with
+          astronomy-engine, an open-source astronomy library — geocentric apparent longitudes on
+          the true ecliptic of date, the convention published ephemerides use.
+        </p>
+        <p>
+          <span className="text-moon">Vedic:</span> sidereal positions subtract the Lahiri
+          (Chitrapaksha) ayanamsa from those same longitudes — 23.857° at 2000-01-01, increasing
+          50.28 arc-seconds per year. The exact ayanamsa used for a chart is printed on its report.
+        </p>
+        <p>
+          <span className="text-moon">Numerology &amp; Chinese:</span> pure arithmetic on the name
+          and birth date — no ephemeris is involved, and the working is shown in full on their pages.
+        </p>
+        <p>
+          <span className="text-moon">Golden tests:</span> the engines are locked by an automated
+          test suite of 132 tests. Its golden cases compare the engines against published sources —
+          astro-seek&apos;s ephemeris tables, Astro-Databank reference charts published by
+          astrotheme, and a published Lahiri sidereal ephemeris (Rajvidya). Sun, Moon, planets and
+          angles must agree within 0.05° of the published values or the test fails.
+        </p>
+        <p>
+          <span className="text-moon">Consistency:</span> the engines are deterministic functions
+          of the birth details — the same details always produce the same chart and the same
+          numbers, on every page and in the chat. Chat answers are computed by these same engines
+          through fixed calculator tools, so asking the same question twice returns the same
+          calculated facts.
+        </p>
+      </div>
+    </Card>
   );
 }
 
@@ -185,6 +232,8 @@ function ScienceResults({ input, today, profile }: { input: ChartInput; today: s
       </Card>
 
       <MetaphysicsTableCard correspondences={correspondences} />
+
+      <AccuracyMethodCard />
 
       {today && (
         <PersonalCorrespondencesSection profile={profile} today={today} input={input} />

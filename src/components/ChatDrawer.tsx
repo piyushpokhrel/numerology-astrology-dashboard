@@ -104,6 +104,21 @@ const STARTERS = [
 const historyKey = (pk: string) => `astro-numerology:chat-history:v1:${pk}`;
 const creditsKey = (pk: string) => `astro-numerology:chat-credits:v1:${pk}`;
 
+/**
+ * External ask requests (milestone 15) — the one-tap question chips on
+ * the report dispatch this event; the drawer opens and sends the
+ * question through the exact same send() path as a typed message
+ * (same credit rules, same /api/chat flow, same deterministic tools).
+ */
+export const ASK_CHAT_EVENT = "astro-numerology:ask-question";
+
+export function askChat(question: string): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(ASK_CHAT_EVENT, { detail: { question } }),
+  );
+}
+
 export function ChatDrawer() {
   const { profile, today } = useProfile();
   const [open, setOpen] = useState(false);
@@ -446,6 +461,34 @@ export function ChatDrawer() {
       setBusy(false);
     }
   }
+
+  // Listen for external ask requests (see askChat above). If credits
+  // have not loaded yet, the question is held and sent the moment the
+  // drawer is open with credits ready and no send in flight.
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  });
+  const pendingAskRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const q = (e as CustomEvent<{ question?: string }>).detail?.question;
+      if (!q) return;
+      pendingAskRef.current = q;
+      setOpen(true);
+    };
+    window.addEventListener(ASK_CHAT_EVENT, handler);
+    return () => window.removeEventListener(ASK_CHAT_EVENT, handler);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !credits || busy) return;
+    const q = pendingAskRef.current;
+    if (!q) return;
+    pendingAskRef.current = null;
+    void sendRef.current(q);
+  }, [open, credits, busy]);
 
   async function subscribe() {
     if (!config?.subscriptionAvailable) return;

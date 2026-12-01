@@ -10,6 +10,7 @@
 import { useMemo } from "react";
 import { useProfile } from "@/components/ProfileProvider";
 import { ChartWorkbench } from "@/components/ChartWorkbench";
+import { askChat } from "@/components/ChatDrawer";
 import { VoiceNarration } from "@/components/VoiceNarration";
 import { Button, NoProfile, PageHeader } from "@/components/ui";
 import { coreProfile, displayNumber } from "@/lib/numerology";
@@ -43,6 +44,8 @@ export default function ReportPage() {
         }
       />
 
+      <QuestionChips />
+
       <ChartWorkbench>
         {(input, meta) => (
           <ReportDocument
@@ -54,6 +57,57 @@ export default function ReportPage() {
         )}
       </ChartWorkbench>
     </div>
+  );
+}
+
+/**
+ * One-tap question chips (milestone 15) — the efficiency answer to
+ * app-style instant answers, without their failure mode: each chip
+ * opens the chat with a question the deterministic calculator answers
+ * from THIS profile's chart (western placements, personal cycles,
+ * Chinese compatibility signs, current dasha). The questions go
+ * through the normal chat flow and credit rules — nothing is
+ * bypassed, and no answer is invented. This section only renders
+ * when a profile exists (the page returns NoProfile above otherwise).
+ */
+const QUESTION_CHIPS: ReadonlyArray<{ label: string; question: string }> = [
+  {
+    label: "Career",
+    question: "Show my western chart — Ascendant, Midheaven and planet placements",
+  },
+  {
+    label: "Money",
+    question:
+      "What is my personal year, personal month and personal day today — what phase am I in for work and money?",
+  },
+  {
+    label: "Relationships",
+    question: "What is my Chinese sign — who is my secret friend, my clash sign and my trine?",
+  },
+  { label: "Timing", question: "What dasha am I in?" },
+];
+
+function QuestionChips() {
+  return (
+    <section className="mb-5 print:hidden" aria-label="Ask about your chart">
+      <h2 className="font-display text-base font-semibold text-moon">Ask about your chart — one tap</h2>
+      <p className="mt-1 max-w-xl text-xs leading-relaxed text-fog">
+        Opens the chat with the question already asked. The answer is calculated from your
+        chart by the same engines as this report, and uses one chat reply credit, like any
+        chat question.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {QUESTION_CHIPS.map((chip) => (
+          <button
+            key={chip.label}
+            onClick={() => askChat(chip.question)}
+            className="rounded-full border border-line bg-panel-2 px-4 py-2 text-sm text-moon transition-colors hover:border-gold/60 hover:text-gold-2"
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
