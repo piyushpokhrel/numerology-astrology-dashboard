@@ -9,13 +9,28 @@
 
 import { useEffect, useState } from "react";
 import {
+  completeGoogleSignIn,
   fetchPremium,
   loadSession,
+  parseOAuthReturn,
   saveSession,
   signIn,
+  signInWithGoogle,
   signUp,
   type PremiumState,
 } from "@/lib/accounts-client";
+
+/** The standard Google "G" mark (inline SVG — no external image). */
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
+    </svg>
+  );
+}
 
 export function AuthForm({
   variant,
@@ -38,16 +53,44 @@ export function AuthForm({
       .then((r) => r.json())
       .then((c: { accountsAvailable?: boolean }) => setAccountsAvailable(Boolean(c.accountsAvailable)))
       .catch(() => setAccountsAvailable(false));
-    const session = loadSession();
-    if (session) {
-      setSignedEmail(session.email);
-      void fetchPremium().then((p) => {
+
+    async function restore() {
+      // Google sign-in returns to /sign-in with the session (or an
+      // error) in the URL. Capture it FIRST: store the session in the
+      // same place the email flow uses, strip the tokens from the
+      // address bar, then fall through to the normal premium refresh.
+      const oauth = parseOAuthReturn(window.location.href);
+      if (oauth) {
+        window.history.replaceState(null, "", window.location.pathname);
+        if ("error" in oauth) {
+          setError(oauth.error);
+        } else {
+          const done = await completeGoogleSignIn(oauth.accessToken);
+          if ("error" in done) {
+            setError(done.error);
+          } else {
+            saveSession(done.session);
+          }
+        }
+      }
+      const session = loadSession();
+      if (session) {
+        setSignedEmail(session.email);
+        const p = await fetchPremium();
         setPremium(p);
         onPremium?.(p);
-      });
+      }
     }
+    void restore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function google() {
+    setError(null);
+    const result = signInWithGoogle();
+    if ("error" in result) setError(result.error);
+    // On success the browser is leaving for Google — nothing more to do.
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -132,6 +175,19 @@ export function AuthForm({
       onSubmit={submit}
       className={`rounded-2xl border p-5 ${dark ? "border-[#8a6a2f]/60 bg-[#2a0a10]" : "border-line bg-panel"}`}
     >
+      <button
+        type="button"
+        onClick={google}
+        className={`flex w-full items-center justify-center gap-3 rounded-lg border px-4 py-2.5 text-sm font-semibold ${dark ? "border-[#8a6a2f]/60 bg-[#17040a] text-[#f3e2ac]" : "border-line bg-night text-moon"}`}
+      >
+        <GoogleMark />
+        Continue with Google
+      </button>
+      <div className="my-4 flex items-center gap-3" aria-hidden="true">
+        <span className={`h-px flex-1 ${dark ? "bg-[#8a6a2f]/40" : "bg-line"}`} />
+        <span className={`text-xs ${dark ? "text-[#cbb27a]" : "text-fog"}`}>or</span>
+        <span className={`h-px flex-1 ${dark ? "bg-[#8a6a2f]/40" : "bg-line"}`} />
+      </div>
       <div className="space-y-3">
         <input
           type="email"

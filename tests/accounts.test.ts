@@ -71,3 +71,101 @@ test("ACCOUNTS: config reporting — accountsAvailable + booleans only", () => {
   assert.ok(!JSON.stringify(status).includes("anon"));
   assert.ok(!JSON.stringify(status).includes(ADMIN));
 });
+
+/* ------------------------------------------------------------------ */
+/* Milestone 18 — Google sign-in (Supabase OAuth over REST).          */
+/* The OAuth helpers are pure / dependency-injected, so no real       */
+/* Google provider is involved: navigation and fetch are fakes.       */
+/* ------------------------------------------------------------------ */
+
+import {
+  completeGoogleSignIn,
+  googleAuthorizeUrl,
+  googleErrorMessage,
+  parseOAuthReturn,
+  signInWithGoogle,
+} from "../src/lib/accounts-client.ts";
+
+const SUPA = "https://proj.supabase.co";
+const ORIGIN = "https://numerology-astrology-dashboard.vercel.app";
+
+function withSupabaseEnv(run: () => void | Promise<void>) {
+  const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = SUPA;
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
+  const restore = () => {
+    if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevKey;
+  };
+  return Promise.resolve()
+    .then(run)
+    .finally(restore);
+}
+
+test("GOOGLE: authorize URL carries provider=google and the /sign-in redirect", () => {
+  const url = googleAuthorizeUrl(SUPA, `${ORIGIN}/sign-in`);
+  assert.equal(
+    url,
+    `${SUPA}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(`${ORIGIN}/sign-in`)}`,
+  );
+  assert.ok(url.includes("provider=google"));
+});
+
+test("GOOGLE: signInWithGoogle navigates to the authorize URL; unconfigured → error, no navigation", async () => {
+  await withSupabaseEnv(() => {
+    const visited: string[] = [];
+    const result = signInWithGoogle((u) => visited.push(u), ORIGIN);
+    assert.deepEqual(result, { redirecting: true });
+    assert.deepEqual(visited, [googleAuthorizeUrl(SUPA, `${ORIGIN}/sign-in`)]);
+  });
+  // No Supabase env → a form-visible error and the browser stays put.
+  const visited: string[] = [];
+  const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const prevKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  try {
+    const result = signInWithGoogle((u) => visited.push(u), ORIGIN);
+    assert.ok("error" in result && result.error.length > 0);
+    assert.deepEqual(visited, []);
+  } finally {
+    if (prevUrl !== undefined) process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+    if (prevKey !== undefined) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevKey;
+  }
+});
+
+test("GOOGLE: OAuth return parsing — token, provider-not-enabled error, plain URL", () => {
+  assert.deepEqual(
+    parseOAuthReturn(`${ORIGIN}/sign-in#access_token=tok123&token_type=bearer&type=signup`),
+    { accessToken: "tok123" },
+  );
+  const denied = parseOAuthReturn(
+    `${ORIGIN}/sign-in#error=server_error&error_description=${encodeURIComponent("Unsupported provider: provider is not enabled")}`,
+  );
+  assert.ok(denied && "error" in denied);
+  assert.match(denied.error, /isn't available yet/);
+  assert.equal(parseOAuthReturn(`${ORIGIN}/sign-in`), null);
+  assert.equal(googleErrorMessage("access_denied"), "Google sign-in was cancelled — please use email below, or try Google again.");
+});
+
+test("GOOGLE: completing sign-in shapes the stored session; failures surface as errors", async () => {
+  await withSupabaseEnv(async () => {
+    const okFetch = (async (url: string, init?: { headers?: Record<string, string> }) => {
+      assert.equal(url, `${SUPA}/auth/v1/user`);
+      assert.equal(init?.headers?.Authorization, "Bearer tok123");
+      return { ok: true, json: async () => ({ email: "owner@example.com" }) };
+    }) as unknown as typeof fetch;
+    assert.deepEqual(await completeGoogleSignIn("tok123", okFetch), {
+      session: { accessToken: "tok123", email: "owner@example.com" },
+    });
+    const badFetch = (async () => ({
+      ok: false,
+      json: async () => ({ msg: "invalid token" }),
+    })) as unknown as typeof fetch;
+    const failed = await completeGoogleSignIn("tok123", badFetch);
+    assert.ok("error" in failed && failed.error === "invalid token");
+  });
+});
