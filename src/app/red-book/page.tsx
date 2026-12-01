@@ -26,6 +26,7 @@ import type { ChartInput } from "@/lib/western";
 import {
   buildRedBook,
   grantRedBookEntitlement,
+  grantRedBookSession,
   hasRedBookEntitlement,
   redBookProfileKey,
   RED_BOOK_PRICE_CAD,
@@ -91,6 +92,9 @@ export default function RedBookPage() {
       .then((d: { paid?: boolean; profileKey?: string | null }) => {
         if (d.paid) {
           grantRedBookEntitlement(d.profileKey ?? profileKey ?? "");
+          // Milestone 17: retain the verified session id so the Matrix
+          // of Destiny's paid API can re-verify this purchase server-side.
+          grantRedBookSession(d.profileKey ?? profileKey ?? "", sessionId);
           if (profileKey) setUnlocked(hasRedBookEntitlement(profileKey));
           setNotice("Payment confirmed — your Red Book is unlocked for this profile.");
         } else {

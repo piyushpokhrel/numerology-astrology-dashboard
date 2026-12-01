@@ -14,6 +14,8 @@ import { askChat } from "@/components/ChatDrawer";
 import { VoiceNarration } from "@/components/VoiceNarration";
 import { Button, NoProfile, PageHeader } from "@/components/ui";
 import { coreProfile, displayNumber } from "@/lib/numerology";
+import { DestinyMatrixSection } from "@/components/DestinyMatrixSection";
+import { redBookProfileKey } from "@/lib/redbook";
 import { buildExplanations, type SectionExplanation } from "@/lib/explanations";
 import { numberMeaning } from "@/lib/meanings";
 import { chineseProfile, yearOutlook } from "@/lib/chinese";
@@ -402,6 +404,15 @@ function ReportDocument({
         in this build.
       </p>
       <GoDeeper ex={explanations.vedic} />
+
+      {/* Matrix of Destiny */}
+      <h2 className={h2} id="matrix-of-destiny">5 · Matrix of Destiny — the 22 Energies</h2>
+      <DestinyMatrixSection
+        dob={profile.dob}
+        today={today}
+        fullName={profile.fullName}
+        profileKey={redBookProfileKey(profile)}
+      />
 
       <footer className="mt-10 border-t border-neutral-300 pt-3 text-[11px] leading-relaxed text-neutral-500">
         Calculations in this report are exact and reproducible — the same profile always produces

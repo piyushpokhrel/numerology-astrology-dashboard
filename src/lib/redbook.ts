@@ -199,6 +199,43 @@ export function hasRedBookEntitlement(profileKey: string): boolean {
   return loadRedBookEntitlements().includes(profileKey);
 }
 
+/* ------------------------------------------------------------------ */
+/* Checkout session retention (milestone 17)                           */
+/*                                                                     */
+/* The Matrix of Destiny's paid half is unlocked by this same          */
+/* purchase, but its content is served by an API that re-verifies      */
+/* ownership SERVER-side. For that, the browser keeps the Stripe       */
+/* Checkout session id it was given at purchase, per profile, so it    */
+/* can present it to /api/destiny-matrix/paid for re-verification.     */
+/* The session id alone grants nothing locally — the server decides.   */
+/* ------------------------------------------------------------------ */
+
+const SESSION_KEY = "astro-numerology:redbook-session:v1";
+
+export function grantRedBookSession(profileKey: string, sessionId: string): void {
+  if (typeof window === "undefined" || !profileKey || !sessionId) return;
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    const map = (raw ? JSON.parse(raw) : {}) as Record<string, string>;
+    map[profileKey] = sessionId;
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(map));
+  } catch {
+    /* storage unavailable — server-side unlock simply won't be offered */
+  }
+}
+
+export function loadRedBookSession(profileKey: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, string>;
+    return typeof map[profileKey] === "string" ? map[profileKey] : null;
+  } catch {
+    return null;
+  }
+}
+
 /* ------------------------- chapter builders ----------------------- */
 
 function numerologyChapter(
